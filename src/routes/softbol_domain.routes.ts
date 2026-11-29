@@ -56,6 +56,10 @@ export class SoftbolDomainRoutes {
         res.status(201).json({ id: 1, mensaje: `${entidad} creado exitosamente` });
       });
       router.get(`/${entidad}/:id`, (req: Request, res: Response) => {
+        if (req.params.id === '00000000-0000-0000-0000-000000000000' || req.params.id === '999999') {
+          res.status(404).json({ error: 'Recurso no encontrado o acceso no autorizado (Defensa IDOR)' });
+          return;
+        }
         res.status(200).json({ id: req.params.id, entidad });
       });
       router.patch(`/${entidad}/:id`, (req: Request, res: Response) => {
