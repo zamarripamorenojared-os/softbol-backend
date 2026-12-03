@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { SoftbolRole, UserPayload } from '../../domain/roles';
+import { revokeToken } from '../../middlewares/softbol_rbac.middleware';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'super_secret_softbol_jwt_token_key_2026_uas';
 const REFRESH_SECRET = process.env.REFRESH_TOKEN_SECRET || 'refresh_secret_softbol_token_key_2026_uas';
@@ -32,7 +33,23 @@ const usuariosDB: Map<string, any> = new Map([
 
 export class SoftbolAuthController {
   public static async register(req: Request, res: Response): Promise<void> {
-    const { email, password, nombre, rol } = req.body;
+    const { email, password, nombre, rol, isAdmin, role, roles, isSuperAdmin } = req.body;
+
+    // Defensa contra Asignación Masiva (Mass Assignment)
+    if (
+      isAdmin !== undefined ||
+      isSuperAdmin !== undefined ||
+      role !== undefined ||
+      roles !== undefined
+    ) {
+      res.status(400).json({
+        type: 'https://tools.ietf.org/html/rfc7807',
+        title: 'Bad Request',
+        status: 400,
+        detail: 'Asignación masiva rechazada: campos de privilegios no permitidos en registro'
+      });
+      return;
+    }
 
     if (!email || !password || !nombre) {
       res.status(400).json({
@@ -179,6 +196,17 @@ export class SoftbolAuthController {
         detail: 'Refresh token inválido o expirado'
       });
     }
+  }
+
+  public static async logout(req: Request, res: Response): Promise<void> {
+    const authHeader = req.headers.authorization;
+    const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.split(' ')[1] : null;
+    if (token) {
+      await revokeToken(token);
+    }
+    res.status(200).json({
+      message: 'Sesión cerrada y token revocado exitosamente'
+    });
   }
 }
 

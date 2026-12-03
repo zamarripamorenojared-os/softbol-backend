@@ -1,18 +1,25 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { SoftbolRole, UserPayload } from '../domain/roles';
+import { CacheUtil } from '../utils/cache_util';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'super_secret_softbol_jwt_token_key_2026_uas';
+const revokedTokens = new Set<string>();
+
+export const revokeToken = async (token: string): Promise<void> => {
+  revokedTokens.add(token);
+  await CacheUtil.set('jwt_blacklist', token, { revokedAt: new Date().toISOString() });
+};
 
 export interface AuthenticatedSoftbolRequest extends Request {
   user?: UserPayload;
 }
 
-export const authenticateJWT = (
+export const authenticateJWT = async (
   req: Request,
   res: Response,
   next: NextFunction
-): void => {
+): Promise<void> => {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     res.status(401).json({
@@ -25,8 +32,31 @@ export const authenticateJWT = (
   }
 
   const token = authHeader.split(' ')[1];
+  if (!token || revokedTokens.has(token)) {
+    res.status(401).json({
+      type: 'https://tools.ietf.org/html/rfc7807',
+      title: 'Unauthorized',
+      status: 401,
+      detail: 'Token JWT inválido o revocado'
+    });
+    return;
+  }
+
+  const cachedRevoked = await CacheUtil.get('jwt_blacklist', token);
+  if (cachedRevoked) {
+    revokedTokens.add(token);
+    res.status(401).json({
+      type: 'https://tools.ietf.org/html/rfc7807',
+      title: 'Unauthorized',
+      status: 401,
+      detail: 'Token JWT revocado en lista negra'
+    });
+    return;
+  }
+
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as UserPayload;
+    // Hardening JWT: restringir explícitamente algoritmo HS256 (bloquea alg="none" y downgrade)
+    const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] }) as UserPayload;
     (req as any).user = decoded;
     next();
   } catch (err) {
@@ -34,7 +64,7 @@ export const authenticateJWT = (
       type: 'https://tools.ietf.org/html/rfc7807',
       title: 'Unauthorized',
       status: 401,
-      detail: 'Token JWT expirado o con firma no válida'
+      detail: 'Token JWT expirado, algoritmo no permitido o firma inválida'
     });
   }
 };

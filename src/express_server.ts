@@ -1,4 +1,4 @@
-import express, { Express, Request, Response } from 'express';
+import express, { Express, Request, Response, NextFunction } from 'express';
 import bodyParser from 'body-parser';
 import { IServerConfig } from './utils/config';
 import config from '../server_config.json';
@@ -18,8 +18,22 @@ export class ExpressServer {
     const port = this.server_config.port ?? 3000;
     const app: Express = express();
 
-    app.use(bodyParser.urlencoded({ extended: false }));
-    app.use(bodyParser.json());
+    // Deshabilitar cabecera X-Powered-By (OWASP API Security)
+    app.disable('x-powered-by');
+
+    // Cabeceras de seguridad OWASP
+    app.use((req: Request, res: Response, next: NextFunction) => {
+      res.removeHeader('X-Powered-By');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('X-Frame-Options', 'DENY');
+      res.setHeader('X-XSS-Protection', '1; mode=block');
+      res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+      next();
+    });
+
+    // Límite estricto de payload para mitigación DoS (413 Payload Too Large)
+    app.use(bodyParser.urlencoded({ extended: false, limit: '100kb' }));
+    app.use(bodyParser.json({ limit: '100kb' }));
 
     // Cargar especificación canónica OpenAPI YAML
     let openapiDoc = swaggerSpec;
@@ -66,6 +80,29 @@ export class ExpressServer {
     if (routes) {
       console.log('Server Routes started for server');
     }
+
+    // Manejador centralizado de errores HTTP (Payload gigante 413, JSON inválido 400)
+    app.use((err: any, req: Request, res: Response, next: NextFunction) => {
+      if (err?.type === 'entity.too.large' || err?.status === 413) {
+        res.status(413).json({
+          type: 'https://tools.ietf.org/html/rfc7807',
+          title: 'Payload Too Large',
+          status: 413,
+          detail: 'El tamaño del payload excede el límite máximo permitido (100kb)'
+        });
+        return;
+      }
+      if (err instanceof SyntaxError && 'body' in err) {
+        res.status(400).json({
+          type: 'https://tools.ietf.org/html/rfc7807',
+          title: 'Bad Request',
+          status: 400,
+          detail: 'JSON malformado en el cuerpo de la petición'
+        });
+        return;
+      }
+      next(err);
+    });
 
     // Conectar base de datos
     new DatabaseUtil();

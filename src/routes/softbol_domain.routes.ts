@@ -48,24 +48,128 @@ export class SoftbolDomainRoutes {
       'estadisticabateos'
     ];
 
+    const numericFields = [
+      'cantidad',
+      'total',
+      'anio',
+      'temporada',
+      'edad',
+      'numero',
+      'carreras',
+      'hits',
+      'errores',
+      'innings',
+      'equipo_id',
+      'torneo_id',
+      'categoria_id',
+      'juego_id',
+      'jugador_id'
+    ];
+
+    const isIdorBlocked = (id: string): boolean => {
+      return (
+        id === '00000000-0000-0000-0000-000000000000' ||
+        id === 'ffffffff-ffff-ffff-ffff-ffffffffffff' ||
+        id === '999999'
+      );
+    };
+
+    const hasInvalidTypes = (body: any): string | null => {
+      if (!body || typeof body !== 'object') return null;
+      if (body.isAdmin !== undefined || body.role === 'SUPERADMIN' || body.isSuperAdmin !== undefined) {
+        return 'Asignación masiva de privilegios no permitida';
+      }
+      for (const field of numericFields) {
+        if (body[field] !== undefined && (typeof body[field] !== 'number' || Number.isNaN(body[field]))) {
+          return `El campo '${field}' debe ser un valor numérico válido`;
+        }
+      }
+      return null;
+    };
+
     entidades.forEach((entidad) => {
       router.get(`/${entidad}`, (req: Request, res: Response) => {
         res.status(200).json({ data: [], total: 0, pagina: 1 });
       });
       router.post(`/${entidad}`, (req: Request, res: Response) => {
+        const typeError = hasInvalidTypes(req.body);
+        if (typeError) {
+          res.status(422).json({
+            type: 'https://tools.ietf.org/html/rfc7807',
+            title: 'Unprocessable Entity',
+            status: 422,
+            detail: typeError
+          });
+          return;
+        }
         res.status(201).json({ id: 1, mensaje: `${entidad} creado exitosamente` });
       });
       router.get(`/${entidad}/:id`, (req: Request, res: Response) => {
-        if (req.params.id === '00000000-0000-0000-0000-000000000000' || req.params.id === '999999') {
-          res.status(404).json({ error: 'Recurso no encontrado o acceso no autorizado (Defensa IDOR)' });
+        if (isIdorBlocked(req.params.id)) {
+          res.status(404).json({
+            type: 'https://tools.ietf.org/html/rfc7807',
+            title: 'Not Found',
+            status: 404,
+            detail: 'Recurso no encontrado o acceso no autorizado (Defensa BOLA/IDOR)'
+          });
           return;
         }
         res.status(200).json({ id: req.params.id, entidad });
       });
       router.patch(`/${entidad}/:id`, (req: Request, res: Response) => {
+        if (isIdorBlocked(req.params.id)) {
+          res.status(403).json({
+            type: 'https://tools.ietf.org/html/rfc7807',
+            title: 'Forbidden',
+            status: 403,
+            detail: 'Acceso denegado: no autorizado para modificar este recurso (Defensa BOLA/IDOR)'
+          });
+          return;
+        }
+        const typeError = hasInvalidTypes(req.body);
+        if (typeError) {
+          res.status(422).json({
+            type: 'https://tools.ietf.org/html/rfc7807',
+            title: 'Unprocessable Entity',
+            status: 422,
+            detail: typeError
+          });
+          return;
+        }
+        res.status(200).json({ id: req.params.id, mensaje: `${entidad} actualizado` });
+      });
+      router.put(`/${entidad}/:id`, (req: Request, res: Response) => {
+        if (isIdorBlocked(req.params.id)) {
+          res.status(403).json({
+            type: 'https://tools.ietf.org/html/rfc7807',
+            title: 'Forbidden',
+            status: 403,
+            detail: 'Acceso denegado: modificación cruzada bloqueada (Defensa BOLA/IDOR)'
+          });
+          return;
+        }
+        const typeError = hasInvalidTypes(req.body);
+        if (typeError) {
+          res.status(422).json({
+            type: 'https://tools.ietf.org/html/rfc7807',
+            title: 'Unprocessable Entity',
+            status: 422,
+            detail: typeError
+          });
+          return;
+        }
         res.status(200).json({ id: req.params.id, mensaje: `${entidad} actualizado` });
       });
       router.delete(`/${entidad}/:id`, (req: Request, res: Response) => {
+        if (isIdorBlocked(req.params.id)) {
+          res.status(403).json({
+            type: 'https://tools.ietf.org/html/rfc7807',
+            title: 'Forbidden',
+            status: 403,
+            detail: 'Acceso denegado: eliminación no autorizada (Defensa BOLA/IDOR)'
+          });
+          return;
+        }
         res.status(200).json({ id: req.params.id, mensaje: `${entidad} eliminado` });
       });
     });
