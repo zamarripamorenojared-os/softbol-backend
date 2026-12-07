@@ -65,7 +65,7 @@ export class ExpressServer {
     app.get('/', (req: Request, res: Response) => {
       res.status(200).json({
         name: 'SoftbolApp API',
-        version: '0.1.0',
+        version: '1.0.0',
         documentation: '/api/docs',
         status: 'online'
       });

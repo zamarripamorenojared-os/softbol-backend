@@ -1,0 +1,36 @@
+{
+  "timestamp": "2026-12-07T03:49:51.968Z",
+  "target": "http://127.0.0.1:3000",
+  "authObtained": true,
+  "thresholds": {
+    "p95LimitMs": 200,
+    "maxErrorRate": 0.01
+  },
+  "stages": [
+    {
+      "stage": "Carga Sostenida (100 VUs)",
+      "concurrentRequests": 100,
+      "totalDurationMs": 59.2,
+      "successCount": 100,
+      "failedCount": 0,
+      "errorRate": 0,
+      "p50Ms": 42.81,
+      "p95Ms": 50.47,
+      "p99Ms": 50.99,
+      "maxMs": 51.04
+    },
+    {
+      "stage": "Pico Súbito / Spike Test (250 VUs)",
+      "concurrentRequests": 250,
+      "totalDurationMs": 83.67,
+      "successCount": 250,
+      "failedCount": 0,
+      "errorRate": 0,
+      "p50Ms": 66.76,
+      "p95Ms": 72.01,
+      "p99Ms": 73.66,
+      "maxMs": 74.07
+    }
+  ],
+  "passedThresholds": true
+}

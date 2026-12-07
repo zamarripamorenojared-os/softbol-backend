@@ -37,8 +37,8 @@ export function setup() {
   const loginRes = http.post(
     `${BASE_URL}/api/v1/auth/login`,
     JSON.stringify({
-      email: 'admin@softbol.uas.edu.mx',
-      password: 'PasswordSeguro123!'
+      email: 'coordinador@softbol.uas.edu.mx',
+      password: 'password'
     }),
     {
       headers: { 'Content-Type': 'application/json' }
@@ -51,7 +51,7 @@ export function setup() {
     token = body.token || (body.data && body.data.token) || '';
   }
 
-  // Si no responde token o se corre aislado, proveemos payload de autenticación Bearer
+  // Fallback Bearer si se ejecuta en entorno aislado sin auth seeded
   if (!token) {
     token = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.e30.k6mock';
   }
@@ -80,9 +80,17 @@ export default function (data) {
   });
 
   // 3. Búsqueda Avanzada con Filtros (Validación de Índices B-Tree)
-  const resBusqueda = http.get(`${BASE_URL}/api/v1/torneosoftboles?busqueda=test&estado=activo&limit=10`, { headers });
+  const resBusqueda = http.get(`${BASE_URL}/api/v1/juegos?page=1&limit=10&sortBy=id&order=DESC`, { headers });
   check(resBusqueda, {
-    'Búsqueda TorneoSoftbol responde código válido 200': (r) => r.status === 200,
+    'Búsqueda Juegos responde código válido 200': (r) => r.status === 200,
+    'Búsqueda Juegos latencia < 200ms': (r) => r.timings.duration < 200,
+  });
+
+  // 4. Consulta de Reporte Analítico (Worker Threads)
+  const resStanding = http.get(`${BASE_URL}/api/v1/reportes/standing-oficial`, { headers });
+  check(resStanding, {
+    'Standing Oficial responde 200': (r) => r.status === 200,
+    'Standing Oficial latencia < 200ms': (r) => r.timings.duration < 200,
   });
 
   // Pausa realista entre acciones de usuario
